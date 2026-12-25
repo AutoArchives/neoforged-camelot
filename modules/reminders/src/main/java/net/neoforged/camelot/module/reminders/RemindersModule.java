@@ -2,7 +2,6 @@ package net.neoforged.camelot.module.reminders;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.google.common.base.Suppliers;
 import com.jagrosh.jdautilities.command.CommandClientBuilder;
 import com.jagrosh.jdautilities.command.MessageContextMenu;
 import com.jagrosh.jdautilities.command.MessageContextMenuEvent;
@@ -55,12 +54,10 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Supplier;
 
 @RegisterCamelotModule
 public class RemindersModule extends CamelotModule.WithDatabase<Reminders> {
-    public static final Supplier<ScheduledExecutorService> EXECUTOR = Suppliers.memoize(() ->
-            Executors.newScheduledThreadPool(1, Utils.daemonGroup("Reminders")));
+    public static final ScheduledExecutorService EXECUTOR = Executors.newScheduledThreadPool(1, Thread.ofVirtual().name("reminders-", 0).factory());
 
     private final ConfigOption<User, List<Duration>> snoozeButtons;
 
@@ -156,9 +153,9 @@ public class RemindersModule extends CamelotModule.WithDatabase<Reminders> {
                 .forEach(reminder -> {
                     final Instant now = Instant.now();
                     if (reminder.time().isBefore(now)) {
-                        EXECUTOR.get().submit(() -> run(reminder.id()));
+                        EXECUTOR.submit(() -> run(reminder.id()));
                     } else {
-                        EXECUTOR.get().schedule(() -> run(reminder.id()), reminder.time().getEpochSecond() - now.getEpochSecond(), TimeUnit.SECONDS);
+                        EXECUTOR.schedule(() -> run(reminder.id()), reminder.time().getEpochSecond() - now.getEpochSecond(), TimeUnit.SECONDS);
                     }
                 }));
     }

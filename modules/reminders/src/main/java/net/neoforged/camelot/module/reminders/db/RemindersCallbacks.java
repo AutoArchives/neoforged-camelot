@@ -18,6 +18,6 @@ public class RemindersCallbacks {
     @ExecutionCallback(methodName = "insertReminder", phase = ExecutionCallback.Phase.POST)
     public static void onReminderAdded(RemindersDAO dao, long user, long channel, long time, String reminder) {
         final int id = dao.getHandle().createQuery("select max(id) from reminders").execute((statement, ctx) -> statement.get().getResultSet().getInt(1));
-        BotMain.EXECUTOR.schedule(() -> BotMain.getModule(RemindersModule.class).run(id), time - Instant.now().getEpochSecond(), TimeUnit.SECONDS);
+        RemindersModule.EXECUTOR.schedule(() -> BotMain.getModule(RemindersModule.class).run(id), time - Instant.now().getEpochSecond(), TimeUnit.SECONDS);
     }
 }
