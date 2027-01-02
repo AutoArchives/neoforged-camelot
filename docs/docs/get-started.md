@@ -2,7 +2,7 @@
 
 The recommended way of setting up Camelot is through Docker.
 
-Camelot is available as an image on GHCR, at [`ghcr.io/neoforged/camelot`](https://github.com/neoforged/Camelot/pkgs/container/camelot).
+Camelot is available as an image on GHCR, at [`ghcr.io/neoforged/camelot`](https://github.com/neoforged/Camelot/pkgs/container/camelot). Images are published for `linux/amd64` and `linux/arm64`, so Docker picks the platform of your host.
 
 Camelot stores its files in the `/home/camelot/` directory:
 - `.db` SQLite databases in `/home/camelot/data`

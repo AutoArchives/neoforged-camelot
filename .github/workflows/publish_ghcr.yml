@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: 'Checkout GitHub Action'
-        uses: actions/checkout@main
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
@@ -25,15 +25,48 @@ jobs:
       - name: Run build with Gradle Wrapper
         run: ./gradlew :build :shadowJar :outputVersion
 
+      # Cross-compiles via QEMU user-mode emulation so a single buildx build
+      # produces linux/amd64 and linux/arm64. The image content is architecture
+      # portable: eclipse-temurin is multi-arch and sqlite-jdbc ships the
+      # Linux aarch64 native library.
+      - name: Setup QEMU for cross-platform builds
+        uses: docker/setup-qemu-action@v3
+        with:
+          images: tonistiigi/binfmt:latest
+          platforms: arm64
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
       - name: 'Login to GitHub Container Registry'
-        uses: docker/login-action@v1
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
-          username: ${{github.actor}}
-          password: ${{secrets.GITHUB_TOKEN}}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: 'Build Image'
-        run: |
-          docker build . --tag ghcr.io/neoforged/camelot:latest --tag ghcr.io/neoforged/camelot:${{ env.BOT_VERSION }}
-          docker push ghcr.io/neoforged/camelot:latest
-          docker push ghcr.io/neoforged/camelot:${{ env.BOT_VERSION }}
+      - name: Create Docker Metadata
+        id: docker_metadata
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/neoforged/camelot
+          # Same tags as before: 'latest' on the default branch plus the bot
+          # version exported by the :outputVersion Gradle task.
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ env.BOT_VERSION }}
+
+      # A multi-platform build must push an index; `docker build` + `docker push`
+      # only ever published the runner's amd64 image.
+      - name: 'Build and push multi-arch image'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: |
+            linux/amd64
+            linux/arm64
+          push: true
+          tags: ${{ steps.docker_metadata.outputs.tags }}
+          labels: ${{ steps.docker_metadata.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
