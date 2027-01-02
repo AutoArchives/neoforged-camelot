@@ -9,32 +9,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  # Squash merges concatenate every commit message into the merge commit, so a
-  # '[docs only]' commit inside a larger PR used to skip the publish entirely.
-  # Decide on changed paths instead: only a push that touched nothing outside
-  # docs counts as docs-only.
-  changes:
-    if: ${{ github.event_name == 'push' }}
-    runs-on: ubuntu-latest
-    outputs:
-      non_docs: ${{ steps.non_docs.outputs.non_docs }}
-    steps:
-      - name: 'Checkout GitHub Action'
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: 'Check for non-docs changes'
-        id: non_docs
-        run: |
-          changed=$(git diff --name-only "${{ github.event.before }}" HEAD -- . ':(exclude)docs' | head -c 1)
-          if [ -n "$changed" ]; then
-            echo 'non_docs=1' >> "$GITHUB_OUTPUT"
-          fi
-
   push-image:
-    needs: changes
-    if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.non_docs == '1' }}
+    if: ${{ contains(github.event.head_commit.message, '[docs only]') == false }}
     runs-on: ubuntu-latest
     steps:
       - name: 'Checkout GitHub Action'
@@ -49,10 +25,6 @@ jobs:
       - name: Run build with Gradle Wrapper
         run: ./gradlew :build :shadowJar :outputVersion
 
-      # Cross-compiles via QEMU user-mode emulation so a single buildx build
-      # produces linux/amd64 and linux/arm64. The image content is architecture
-      # portable: eclipse-temurin is multi-arch and sqlite-jdbc ships the
-      # Linux aarch64 native library.
       - name: Setup QEMU for cross-platform builds
         uses: docker/setup-qemu-action@v3
         with:
@@ -74,14 +46,10 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/neoforged/camelot
-          # Same tags as before: 'latest' on the default branch plus the bot
-          # version exported by the :outputVersion Gradle task.
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=${{ env.BOT_VERSION }}
 
-      # A multi-platform build must push an index; `docker build` + `docker push`
-      # only ever published the runner's amd64 image.
       - name: 'Build and push multi-arch image'
         uses: docker/build-push-action@v7
         with:
